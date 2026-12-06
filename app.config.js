@@ -34,6 +34,7 @@ const base = {
       appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID ?? '',
     },
     outletId: process.env.EXPO_PUBLIC_OUTLET_ID ?? 'kemang',
+    midtransWorkerUrl: process.env.EXPO_PUBLIC_MIDTRANS_WORKER_URL ?? '',
   },
 };
 

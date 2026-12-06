@@ -5,6 +5,8 @@ import { useState } from 'react';
 import { fmt } from '../format';
 import { useStore } from '../store';
 import { log } from '../lib/log';
+import { SnapPay } from '../components/SnapPay';
+import { createSnapToken, isMidtransConfigured } from '../lib/midtrans';
 
 const METHODS = ['Tunai', 'QRIS', 'Kartu', 'Split Bill'];
 
@@ -14,6 +16,10 @@ export default function CheckoutScreen({ onBack, onDone }: { onBack: () => void;
   const { cartTotals, payMethod, cashGiven } = store;
   const [successTx, setSuccessTx] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [snap, setSnap] = useState<{ token: string; redirect_url: string } | null>(null);
+  const [snapOrderId, setSnapOrderId] = useState('');
+  const [snapError, setSnapError] = useState('');
+  const midtransReady = isMidtransConfigured();
   const total = cartTotals.total;
   const change = cashGiven - total;
 
@@ -29,6 +35,32 @@ export default function CheckoutScreen({ onBack, onDone }: { onBack: () => void;
   const canComplete =
     total > 0 &&
     (payMethod === 'Tunai' ? change >= 0 : payMethod === 'QRIS' ? store.qrisConfirmed : true);
+
+  const startQris = async () => {
+    setBusy(true);
+    setSnapError('');
+    try {
+      const orderId = `${store.orderNo}-${Date.now()}`;
+      const t = await createSnapToken({
+        orderId,
+        amount: total,
+        items: store.cart.map((i, idx) => ({
+          id: `${i.productId}-${idx}`,
+          name: i.mod ? `${i.name} (${i.mod})` : i.name,
+          price: i.unitPrice,
+          quantity: i.qty,
+        })),
+        customerName: store.activeCashier.name,
+      });
+      setSnap(t);
+      setSnapOrderId(orderId);
+    } catch (e) {
+      log.error('qris.token_failed', e);
+      setSnapError('Gagal membuat QRIS. Pastikan Worker Midtrans sudah deploy & URL di .env benar.');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const complete = async () => {
     setBusy(true);
@@ -56,7 +88,7 @@ export default function CheckoutScreen({ onBack, onDone }: { onBack: () => void;
 
   return (
     <View style={[styles.root, { backgroundColor: theme.colors.surface }]}>
-      <View style={styles.leading}>
+      <ScrollView style={styles.leading} contentContainerStyle={{ padding: 16, gap: 4, flexGrow: 1 }}>
         <Button mode="text" icon="arrow-left" onPress={onBack} style={{ alignSelf: 'flex-start' }}>
           Kembali ke Kasir
         </Button>
@@ -108,12 +140,32 @@ export default function CheckoutScreen({ onBack, onDone }: { onBack: () => void;
         {payMethod === 'QRIS' && (
           <Card style={{ marginTop: 12 }}><Card.Content style={{ alignItems: 'center', gap: 8 }}>
             <Chip icon={store.qrisConfirmed ? 'check-circle' : 'clock-outline'}>
-              {store.qrisConfirmed ? 'Pembayaran QRIS Terverifikasi' : 'Menunggu Scan Pelanggan • 04:42'}
+              {store.qrisConfirmed ? 'Pembayaran QRIS Terverifikasi' : 'QRIS Midtrans Sandbox'}
             </Chip>
-            <Text>[ QRIS dinamis — tampilkan di layar / EDC ]</Text>
-            {!store.qrisConfirmed && (
-              <Button mode="contained-tonal" onPress={() => store.setQrisConfirmed(true)}>
-                Cek Status Pembayaran
+            {!midtransReady ? (
+              <Text>Set EXPO_PUBLIC_MIDTRANS_WORKER_URL di .env setelah deploy Worker.</Text>
+            ) : !snap ? (
+              <>
+                {!!snapError && <Text style={{ color: theme.colors.error }}>{snapError}</Text>}
+                <Button mode="contained" loading={busy} disabled={busy || total <= 0} onPress={startQris}>
+                  Buat QR Bayar {fmt(total)}
+                </Button>
+              </>
+            ) : (
+              <SnapPay
+                redirectUrl={snap.redirect_url}
+                orderId={snapOrderId}
+                amount={total}
+                onPaid={() => {
+                  store.setQrisConfirmed(true);
+                  setSnap(null);
+                }}
+                onCancel={() => setSnap(null)}
+              />
+            )}
+            {!store.qrisConfirmed && !snap && midtransReady && (
+              <Button mode="text" onPress={() => store.setQrisConfirmed(true)}>
+                Tandai Lunas Manual (demo)
               </Button>
             )}
           </Card.Content></Card>
@@ -139,9 +191,9 @@ export default function CheckoutScreen({ onBack, onDone }: { onBack: () => void;
             </View>
           </Card.Content></Card>
         )}
-      </View>
+      </ScrollView>
 
-      <ScrollView style={[styles.receipt, { backgroundColor: theme.colors.surfaceContainerLowest }]}>
+      <ScrollView style={[styles.receipt, { backgroundColor: theme.colors.surfaceContainerLowest }]} contentContainerStyle={{ padding: 16, minWidth: 280 }}>
         <Text style={styles.receiptCenter}>KOPI NUSANTARA KEMANG{'\n'}Jl. Kemang Raya No. 42, Jakarta{'\n'}Kasir: {store.activeCashier.name.split(' ')[0]}</Text>
         <Text style={styles.div}>- - - - - - - - - - - - -</Text>
         {store.cart.map((i) => (
@@ -182,9 +234,9 @@ export default function CheckoutScreen({ onBack, onDone }: { onBack: () => void;
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, flexDirection: 'row' },
-  leading: { flex: 58, padding: 16, gap: 4 },
-  receipt: { flex: 42, padding: 16 },
+  root: { flex: 1, flexDirection: 'row', minWidth: 0 },
+  leading: { flex: 58, minWidth: 0 },
+  receipt: { flex: 42, minWidth: 0 },
   label: { marginTop: 12, fontWeight: '600' },
   methods: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
   cashRow: { flexDirection: 'row', gap: 12, marginTop: 12 },

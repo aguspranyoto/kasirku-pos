@@ -1,17 +1,18 @@
 import { useMemo, useState } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
 import {
   Button,
   Card,
   Chip,
   Dialog,
   Divider,
+  HelperText,
   IconButton,
   Portal,
   Searchbar,
   SegmentedButtons,
   Text,
- } from 'react-native-paper';
+} from 'react-native-paper';
 import { useAppTheme as useTheme } from '../useAppTheme';
 import { Product, categories, tables } from '../data';
 import { fmt } from '../format';
@@ -92,6 +93,9 @@ export default function PosScreen({ onCheckout }: { onCheckout: () => void }) {
     else store.addToCart(p, '', 0);
   };
 
+  const needTable = store.orderType === 'Dine-In' && !store.table;
+  const canCheckout = cartTotals.count > 0 && !needTable;
+
   const stockBadge = (p: Product) => {
     if (!p.available || p.stock <= 0) return { label: 'Habis', bg: theme.colors.errorContainer, fg: theme.colors.onErrorContainer };
     if (p.stock <= 5) return { label: `Sisa ${p.stock}`, bg: theme.colors.tertiaryContainer, fg: theme.colors.onTertiaryContainer };
@@ -112,18 +116,24 @@ export default function PosScreen({ onCheckout }: { onCheckout: () => void }) {
             Shift Pagi • {store.activeCashier.name.split(' ')[0]}
           </Chip>
         </View>
-        <FlatList
+        <ScrollView
           horizontal
-          data={categories}
-          keyExtractor={(c) => c}
           contentContainerStyle={styles.chips}
+          style={styles.chipList}
           showsHorizontalScrollIndicator={false}
-          renderItem={({ item }) => (
-            <Chip selected={category === item} onPress={() => store.setCategory(item)} showSelectedOverlay style={styles.chip}>
-              {item}
+        >
+          {categories.map((c) => (
+            <Chip
+              key={c}
+              selected={category === c}
+              onPress={() => store.setCategory(c)}
+              showSelectedOverlay
+              style={styles.chip}
+            >
+              {c}
             </Chip>
-          )}
-        />
+          ))}
+        </ScrollView>
         <FlatList
           data={filtered}
           keyExtractor={(p) => p.id}
@@ -223,14 +233,17 @@ export default function PosScreen({ onCheckout }: { onCheckout: () => void }) {
           >
             Promo Pagi 10%
           </Chip>
+          {needTable && cartTotals.count > 0 && (
+            <HelperText type="error" visible>Pilih meja dulu sebelum bayar.</HelperText>
+          )}
           <Button
             mode="contained"
-            disabled={cartTotals.count === 0}
+            disabled={!canCheckout}
             onPress={onCheckout}
             style={{ marginTop: 12, borderRadius: 999 }}
             contentStyle={{ height: 56 }}
           >
-            {cartTotals.count ? `Bayar ${fmt(cartTotals.total)}` : 'Pilih Menu'}
+            {!cartTotals.count ? 'Pilih Menu' : needTable ? 'Pilih Meja Dulu' : `Bayar ${fmt(cartTotals.total)}`}
           </Button>
           <Button mode="text" disabled={cartTotals.count === 0} onPress={store.clearCart}>
             Kosongkan
@@ -257,7 +270,8 @@ const styles = StyleSheet.create({
   main: { flex: 1, padding: 16 },
   topBar: { flexDirection: 'row', gap: 12, alignItems: 'center' },
   chips: { gap: 8, paddingVertical: 12 },
-  chip: { marginRight: 8, minHeight: 48, justifyContent: 'center' },
+  chipList: { flexGrow: 0, flexShrink: 0, height: 72 },
+  chip: { marginRight: 8, height: 48, justifyContent: 'center' },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   grid: { gap: 12, paddingBottom: 24 },
   card: { flex: 1 / 3, margin: 6, borderRadius: 16, overflow: 'hidden' },

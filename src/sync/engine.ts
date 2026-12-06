@@ -10,9 +10,9 @@ export type SyncResult = { pushed: number; pulled: number; skipped: boolean };
 export async function runSync(isOnline: boolean): Promise<SyncResult> {
   if (!isOnline || !isCloudConfigured()) return { pushed: 0, pulled: 0, skipped: true };
   if (Platform.OS === 'web') {
-    // Web pakai memDb (tanpa outbox SQLite) — sync penuh hanya di native.
-    // Di sini cukup pull katalog agar data cloud tetap turun.
-    return pullOnly();
+    // Web pakai memDb (tanpa outbox/SQLite) — sync penuh hanya di native.
+    // Pull katalog butuh SQLite apply → skip diam-diam agar tidak spam error.
+    return { pushed: 0, pulled: 0, skipped: true };
   }
   const db = getDb();
   const pending = await db.select().from(syncOutbox).orderBy(asc(syncOutbox.id));
@@ -47,22 +47,6 @@ export async function runSync(isOnline: boolean): Promise<SyncResult> {
     log.error('sync.pull_failed', e);
   }
   return { pushed, pulled, skipped: false };
-}
-
-async function pullOnly(): Promise<SyncResult> {
-  let pulled = 0;
-  try {
-    const [products, cashiers] = await Promise.all([
-      pullCollectionOnce(`outlets/${outletId()}/products`, 500),
-      pullCollectionOnce(`outlets/${outletId()}/cashiers`, 50),
-    ]);
-    pulled = products.length + cashiers.length;
-    const { applyPulledCatalog } = await import('./apply');
-    await applyPulledCatalog(products, cashiers);
-  } catch (e) {
-    log.error('sync.pull_failed', e);
-  }
-  return { pushed: 0, pulled, skipped: false };
 }
 
 import { eq } from 'drizzle-orm';

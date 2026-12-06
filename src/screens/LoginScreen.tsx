@@ -114,8 +114,8 @@ export default function LoginScreen({ onLogin }: { onLogin: () => void }) {
           </Text>
           <TextInput
             mode="outlined"
-            value={openingCash}
-            onChangeText={setOpeningCash}
+            value={openingCash ? parseRp(openingCash).toLocaleString('id-ID') : ''}
+            onChangeText={(v) => setOpeningCash(String(parseRp(v)))}
             keyboardType="numeric"
             left={<TextInput.Affix text="Rp" />}
           />

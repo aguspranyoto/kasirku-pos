@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { Image, Platform, Share, StyleSheet, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 import { ActivityIndicator, Button, Text } from 'react-native-paper';
 import { checkSnapStatus, type QrisChargeResponse } from '../lib/midtrans';
@@ -19,6 +19,7 @@ export function SnapPay({ charge, amount, onPaid, onCancel }: Props) {
   const [error, setError] = useState('');
   const [autoNote, setAutoNote] = useState('');
   const [imgFailed, setImgFailed] = useState(false);
+  const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const done = useRef(false);
 
@@ -82,6 +83,25 @@ export function SnapPay({ charge, amount, onPaid, onCancel }: Props) {
         {checking ? <ActivityIndicator /> : <Button mode="contained-tonal" onPress={() => poll(false)}>Cek Status Pembayaran</Button>}
         <Button onPress={onCancel}>Batal</Button>
       </View>
+      {!!charge.qr_image_url && (
+        <Button
+          mode="text"
+          compact
+          icon={copied ? 'check' : 'content-copy'}
+          onPress={async () => {
+            const url = charge.qr_image_url!;
+            if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
+              await navigator.clipboard.writeText(url);
+              setCopied(true);
+              setTimeout(() => setCopied(false), 2000);
+            } else {
+              await Share.share({ message: url });
+            }
+          }}
+        >
+          {copied ? 'URL QR Disalin' : 'Salin URL QR (Simulator)'}
+        </Button>
+      )}
     </View>
   );
 }

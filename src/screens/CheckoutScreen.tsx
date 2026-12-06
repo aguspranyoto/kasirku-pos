@@ -6,6 +6,7 @@ import { fmt } from '../format';
 import { useStore } from '../store';
 import { log } from '../lib/log';
 import { SnapPay } from '../components/SnapPay';
+import { printReceiptPdf, type ReceiptData } from '../lib/export';
 import { createSnapToken, isMidtransConfigured, type QrisChargeResponse } from '../lib/midtrans';
 
 const METHODS = ['Tunai', 'QRIS', 'Kartu', 'Split Bill'];
@@ -15,6 +16,7 @@ export default function CheckoutScreen({ onBack, onDone }: { onBack: () => void;
   const store = useStore();
   const { cartTotals, payMethod, cashGiven } = store;
   const [successTx, setSuccessTx] = useState<string | null>(null);
+  const [lastReceipt, setLastReceipt] = useState<ReceiptData | null>(null);
   const [busy, setBusy] = useState(false);
   const [snap, setSnap] = useState<QrisChargeResponse | null>(null);
   const [snapError, setSnapError] = useState('');
@@ -63,18 +65,39 @@ export default function CheckoutScreen({ onBack, onDone }: { onBack: () => void;
   const complete = async () => {
     setBusy(true);
     try {
+      const orderTypeLabel = store.orderType === 'Dine-In' && store.table ? `Dine-In • ${store.table}` : store.orderType;
+      const itemsSnapshot = store.cart.map((i) => ({ name: i.mod ? `${i.name} (${i.mod})` : i.name, qty: i.qty, price: i.unitPrice }));
+      const paidAmt = payMethod === 'Tunai' ? cashGiven : total;
+      const changeAmt = payMethod === 'Tunai' ? Math.max(0, change) : 0;
+      const orderNoSnapshot = store.orderNo;
+
       const created = await store.completePayment({
         cashier: store.activeCashier.name,
-        type: store.orderType === 'Dine-In' && store.table ? `Dine-In • ${store.table}` : store.orderType,
+        type: orderTypeLabel,
         method: payMethod,
-        items: store.cart.map((i) => ({ name: i.mod ? `${i.name} (${i.mod})` : i.name, qty: i.qty, price: i.unitPrice })),
+        items: itemsSnapshot,
         productQty: store.cart.map((i) => ({ productId: i.productId, qty: i.qty })),
         subtotal: cartTotals.subtotal,
         discount: cartTotals.discount,
         tax: cartTotals.tax,
         total,
-        paid: payMethod === 'Tunai' ? cashGiven : total,
-        change: payMethod === 'Tunai' ? Math.max(0, change) : 0,
+        paid: paidAmt,
+        change: changeAmt,
+      });
+      setLastReceipt({
+        id: created?.id ?? orderNoSnapshot,
+        orderNo: orderNoSnapshot,
+        orderType: orderTypeLabel,
+        cashier: store.activeCashier.name.split(' ')[0],
+        method: payMethod,
+        items: itemsSnapshot,
+        subtotal: cartTotals.subtotal,
+        discount: cartTotals.discount,
+        tax: cartTotals.tax,
+        total,
+        paid: paidAmt,
+        change: changeAmt,
+        createdAt: new Date().toLocaleString('id-ID'),
       });
       setSuccessTx(created?.id ?? null);
     } catch (e) {
@@ -303,6 +326,11 @@ export default function CheckoutScreen({ onBack, onDone }: { onBack: () => void;
             <Text style={{ color: theme.colors.onSurfaceVariant }}>Struk dikirim ke printer thermal Bluetooth.</Text>
           </Dialog.Content>
           <Dialog.Actions>
+            {lastReceipt && (
+              <Button icon="file-pdf-box" onPress={() => printReceiptPdf(lastReceipt)}>
+                Print to PDF
+              </Button>
+            )}
             <Button onPress={() => setSuccessTx(null)}>Cetak Ulang</Button>
             <Button mode="contained" onPress={() => { setSuccessTx(null); onDone(); }}>Transaksi Baru</Button>
           </Dialog.Actions>

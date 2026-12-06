@@ -1,0 +1,43 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function docExists(path) {
+      return exists(path);
+    }
+    function isOutletMember(outletId) {
+      let outlet = get(/databases/$(database)/documents/outlets/$(outletId));
+      return isSignedIn() && outlet != null
+        && outlet.data.keys().hasAll(['members'])
+        && outlet.data.members.hasAny([request.auth.uid]);
+    }
+    match /outlets/{outletId} {
+      allow read: if isOutletMember(outletId);
+      allow write: if false;
+      match /transactions/{txId} {
+        allow read: if isOutletMember(outletId);
+        allow create, update: if isOutletMember(outletId);
+        allow delete: if false;
+      }
+      match /products/{productId} {
+        allow read: if isOutletMember(outletId);
+        allow write: if isOutletMember(outletId);
+      }
+      match /shifts/{shiftId} {
+        allow read: if isOutletMember(outletId);
+        allow create, update: if isOutletMember(outletId);
+        allow delete: if false;
+      }
+      match /cashiers/{cashierId} {
+        allow read: if isOutletMember(outletId);
+        allow write: if false;
+      }
+      match /meta/{doc} {
+        allow read: if isOutletMember(outletId);
+        allow write: if false;
+      }
+    }
+  }
+}

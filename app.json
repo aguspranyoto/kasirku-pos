@@ -1,11 +1,16 @@
 {
   "expo": {
-    "name": "kasirku-pos",
+    "name": "KasirKu POS",
     "slug": "kasirku-pos",
     "version": "1.0.0",
-    "orientation": "portrait",
+    "orientation": "landscape",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#F7FAF8"
+    },
     "ios": {
       "supportsTablet": true
     },

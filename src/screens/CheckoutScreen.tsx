@@ -86,7 +86,8 @@ export default function CheckoutScreen({ onBack, onDone }: { onBack: () => void;
 
   return (
     <View style={[styles.root, { backgroundColor: theme.colors.surface }]}>
-      <ScrollView style={styles.leading} contentContainerStyle={{ padding: 16, gap: 4, flexGrow: 1 }}>
+      <View style={styles.leading}>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 4, flexGrow: 1 }}>
         <Button mode="text" icon="arrow-left" onPress={onBack} style={{ alignSelf: 'flex-start' }}>
           Kembali ke Kasir
         </Button>
@@ -188,7 +189,8 @@ export default function CheckoutScreen({ onBack, onDone }: { onBack: () => void;
             </View>
           </Card.Content></Card>
         )}
-      </ScrollView>
+        </ScrollView>
+      </View>
 
       <View style={[styles.receiptPane, { backgroundColor: theme.colors.surfaceContainerLow, borderLeftColor: theme.colors.outlineVariant }]}>
         <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.receiptScroll} showsVerticalScrollIndicator={false}>

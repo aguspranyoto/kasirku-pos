@@ -6,7 +6,7 @@ import { fmt } from '../format';
 import { useStore } from '../store';
 import { log } from '../lib/log';
 import { SnapPay } from '../components/SnapPay';
-import { createSnapToken, isMidtransConfigured } from '../lib/midtrans';
+import { createSnapToken, isMidtransConfigured, type QrisChargeResponse } from '../lib/midtrans';
 
 const METHODS = ['Tunai', 'QRIS', 'Kartu', 'Split Bill'];
 
@@ -16,8 +16,7 @@ export default function CheckoutScreen({ onBack, onDone }: { onBack: () => void;
   const { cartTotals, payMethod, cashGiven } = store;
   const [successTx, setSuccessTx] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [snap, setSnap] = useState<{ token: string; redirect_url: string } | null>(null);
-  const [snapOrderId, setSnapOrderId] = useState('');
+  const [snap, setSnap] = useState<QrisChargeResponse | null>(null);
   const [snapError, setSnapError] = useState('');
   const midtransReady = isMidtransConfigured();
   const total = cartTotals.total;
@@ -53,7 +52,6 @@ export default function CheckoutScreen({ onBack, onDone }: { onBack: () => void;
         customerName: store.activeCashier.name,
       });
       setSnap(t);
-      setSnapOrderId(orderId);
     } catch (e) {
       log.error('qris.token_failed', e);
       setSnapError('Gagal membuat QRIS. Pastikan Worker Midtrans sudah deploy & URL di .env benar.');
@@ -153,8 +151,7 @@ export default function CheckoutScreen({ onBack, onDone }: { onBack: () => void;
               </>
             ) : (
               <SnapPay
-                redirectUrl={snap.redirect_url}
-                orderId={snapOrderId}
+                charge={snap}
                 amount={total}
                 onPaid={() => {
                   store.setQrisConfirmed(true);

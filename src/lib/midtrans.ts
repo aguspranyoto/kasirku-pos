@@ -8,7 +8,13 @@ const workerUrl = (): string =>
 
 export const isMidtransConfigured = (): boolean => workerUrl().length > 0;
 
-export type SnapTokenResponse = { token: string; redirect_url: string };
+export type QrisChargeResponse = {
+  order_id: string;
+  transaction_id?: string;
+  transaction_status?: string;
+  qr_string: string;
+  qr_image_url: string | null;
+};
 export type SnapStatusResponse = {
   paid: boolean;
   transaction_status?: string;
@@ -21,7 +27,7 @@ export async function createSnapToken(input: {
   amount: number;
   items: { id?: string; name: string; price: number; quantity: number }[];
   customerName?: string;
-}): Promise<SnapTokenResponse> {
+}): Promise<QrisChargeResponse> {
   const base = workerUrl();
   if (!base) throw new Error('EXPO_PUBLIC_MIDTRANS_WORKER_URL belum diset.');
   const res = await fetch(`${base.replace(/\/$/, '')}/snap/token`, {
@@ -37,9 +43,9 @@ export async function createSnapToken(input: {
   const data = await res.json();
   if (!res.ok) {
     log.error('midtrans.token_failed', data);
-    throw new Error((data as { error?: string }).error ?? 'Gagal membuat Snap token');
+    throw new Error((data as { error?: string }).error ?? 'Gagal membuat QRIS');
   }
-  return data as SnapTokenResponse;
+  return data as QrisChargeResponse;
 }
 
 export async function checkSnapStatus(orderId: string): Promise<SnapStatusResponse> {

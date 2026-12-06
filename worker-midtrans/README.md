@@ -7,6 +7,6 @@
 # 4. Isi EXPO_PUBLIC_MIDTRANS_WORKER_URL di .env aplikasi dengan URL itu.
 #
 # Endpoint:
-#   POST /snap/token   { orderId, amount, items?, customer? } → { token, redirect_url }
+#   POST /snap/token   { orderId, amount, items?, customer? } → { order_id, transaction_id, transaction_status, qr_string, qr_image_url }
 #   GET  /snap/status/:orderId → { paid, transaction_status, ... }
-# Hanya QRIS yang diaktifkan (enabled_payments: ["qris"]) agar sesuai kebutuhan POS.
+# Core API QRIS langsung (qr_string asli, bukan link Snap) — lihat docs/gopay-qris-pos-integration.

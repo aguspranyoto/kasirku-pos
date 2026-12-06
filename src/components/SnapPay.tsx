@@ -1,24 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
-import { Linking, Platform, StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 import { ActivityIndicator, Button, Text } from 'react-native-paper';
-import { checkSnapStatus } from '../lib/midtrans';
+import { checkSnapStatus, type QrisChargeResponse } from '../lib/midtrans';
 import { log } from '../lib/log';
 
 type Props = {
-  redirectUrl: string;
-  orderId: string;
+  charge: QrisChargeResponse;
   amount: number;
   onPaid: () => void;
   onCancel: () => void;
 };
 
-// QR langsung (tanpa WebView): scan pakai e-wallet / buka link Snap.
-// Web: WebView RN tidak didukung, jadi QR + tombol buka tab baru.
-export function SnapPay({ redirectUrl, orderId, amount, onPaid, onCancel }: Props) {
+// QRIS asli dari Core API: qr_string di-render langsung jadi QR yang bisa
+// di-scan e-wallet apa pun. qr_image_url (bila ada) sebagai fallback gambar.
+export function SnapPay({ charge, amount, onPaid, onCancel }: Props) {
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState('');
   const [autoNote, setAutoNote] = useState('');
+  const [imgFailed, setImgFailed] = useState(false);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const done = useRef(false);
 
@@ -35,7 +35,7 @@ export function SnapPay({ redirectUrl, orderId, amount, onPaid, onCancel }: Prop
       setError('');
     }
     try {
-      const s = await checkSnapStatus(orderId);
+      const s = await checkSnapStatus(charge.order_id);
       if (s.paid) {
         markPaid();
       } else if (!silent) {
@@ -59,31 +59,23 @@ export function SnapPay({ redirectUrl, orderId, amount, onPaid, onCancel }: Prop
       if (timer.current) clearInterval(timer.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [orderId]);
-
-  const openSnap = async () => {
-    try {
-      if (Platform.OS === 'web') {
-        window.open(redirectUrl, '_blank', 'noopener');
-      } else {
-        await Linking.openURL(redirectUrl);
-      }
-    } catch (e) {
-      log.error('snap.open_failed', e);
-      setError('Gagal membuka halaman bayar. Salin link manual dari konsol bila perlu.');
-    }
-  };
+  }, [charge.order_id]);
 
   return (
     <View style={styles.root}>
       <View style={styles.qrBox}>
-        <QRCode value={redirectUrl} size={220} />
+        {charge.qr_image_url && !imgFailed ? (
+          <Image
+            source={{ uri: charge.qr_image_url }}
+            style={{ width: 220, height: 220 }}
+            onError={() => setImgFailed(true)}
+          />
+        ) : (
+          <QRCode value={charge.qr_string} size={220} />
+        )}
       </View>
       <Text style={styles.amount}>Rp {amount.toLocaleString('id-ID')}</Text>
-      <Text style={styles.hint}>Scan QR dengan GoPay / OVO / DANA / m-banking, atau buka link bayar.</Text>
-      <Button mode="contained" onPress={openSnap} style={{ marginTop: 8 }}>
-        Buka Halaman Bayar
-      </Button>
+      <Text style={styles.hint}>Scan dengan GoPay / OVO / DANA / m-banking apa pun.</Text>
       {!!error && <Text style={styles.error}>{error}</Text>}
       {!!autoNote && !error && <Text style={styles.note}>{autoNote} (auto-cek 8 dtk)</Text>}
       <View style={styles.row}>

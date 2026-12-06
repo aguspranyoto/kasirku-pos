@@ -30,7 +30,10 @@ const json = (data: unknown, status = 200, headers: Record<string, string> = {})
     headers: { 'Content-Type': 'application/json', ...headers },
   });
 
-async function handleToken(req: Request, env: Env): Promise<Response> {
+// Core API charge QRIS: mengembalikan qr_string + URL gambar QR yang
+// langsung bisa di-render di app (bayar via e-wallet apa pun).
+// Docs: https://docs.midtrans.com/docs/gopay-qris-pos-integration
+async function handleQrisCharge(req: Request, env: Env): Promise<Response> {
   const body = (await req.json()) as {
     orderId: string;
     amount: number;
@@ -40,8 +43,6 @@ async function handleToken(req: Request, env: Env): Promise<Response> {
   if (!body.orderId || !Number.isFinite(body.amount) || body.amount < 100) {
     return json({ error: 'orderId dan amount (>=100) wajib' }, 400);
   }
-  // gross_amount Midtrans wajib = jumlah item_details.
-  // Pajak/diskon dikirim sebagai line item penyesuai agar tetap seimbang.
   const rawItems = (body.items ?? []).slice(0, 48).map((i, idx) => ({
     id: i.id ?? `item-${idx}`,
     price: Math.round(i.price),
@@ -58,21 +59,39 @@ async function handleToken(req: Request, env: Env): Promise<Response> {
     name: diff > 0 ? 'Pajak & Biaya' : 'Diskon',
   }];
   const payload = {
+    payment_type: 'qris',
     transaction_details: { order_id: body.orderId, gross_amount: gross },
     item_details,
     customer_details: body.customer?.name ? { first_name: body.customer.name.slice(0, 50) } : undefined,
-    // Kode channel Snap yang valid: 'other_qris' (QRIS umum). 'qris' saja tidak dikenal → nol channel.
-    enabled_payments: ['other_qris', 'gopay'],
-    callbacks: {},
   };
-  const res = await fetch(`${SNAP_BASE}/transactions`, {
+  const res = await fetch(`${CORE_BASE}/charge`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: authHeader(env) },
     body: JSON.stringify(payload),
   });
-  const data = await res.json();
-  if (!res.ok) return json({ error: 'midtrans_token_failed', detail: data }, 502);
-  return json(data);
+  const data = (await res.json()) as {
+    status_code?: string;
+    transaction_status?: string;
+    qr_string?: string;
+    actions?: { name: string; method: string; url: string }[];
+    transaction_id?: string;
+    status_message?: string;
+  };
+  if (!res.ok || data.transaction_status === 'deny') {
+    return json({ error: 'midtrans_charge_failed', detail: data }, 502);
+  }
+  const qrImageUrl = data.actions?.find((a) => a.name === 'generate-qr-code')?.url ?? null;
+  return json({
+    order_id: body.orderId,
+    transaction_id: data.transaction_id,
+    transaction_status: data.transaction_status,
+    qr_string: data.qr_string,
+    qr_image_url: qrImageUrl,
+  });
+}
+
+async function handleToken(req: Request, env: Env): Promise<Response> {
+  return handleQrisCharge(req, env);
 }
 
 async function handleStatus(req: Request, env: Env, orderId: string): Promise<Response> {

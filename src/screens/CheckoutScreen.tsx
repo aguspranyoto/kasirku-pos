@@ -190,28 +190,108 @@ export default function CheckoutScreen({ onBack, onDone }: { onBack: () => void;
         )}
       </ScrollView>
 
-      <ScrollView style={[styles.receipt, { backgroundColor: theme.colors.surfaceContainerLowest }]} contentContainerStyle={{ padding: 16, minWidth: 280 }}>
-        <Text style={styles.receiptCenter}>KOPI NUSANTARA KEMANG{'\n'}Jl. Kemang Raya No. 42, Jakarta{'\n'}Kasir: {store.activeCashier.name.split(' ')[0]}</Text>
-        <Text style={styles.div}>- - - - - - - - - - - - -</Text>
-        {store.cart.map((i) => (
-          <View key={i.key} style={styles.rRow}>
-            <Text style={{ flex: 1 }}>{i.qty}x {i.name}</Text>
-            <Text style={styles.tabular}>{fmt(i.unitPrice * i.qty)}</Text>
+      <View style={[styles.receiptPane, { backgroundColor: theme.colors.surfaceContainerLow, borderLeftColor: theme.colors.outlineVariant }]}>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.receiptScroll} showsVerticalScrollIndicator={false}>
+          <View style={[styles.receiptCard, { backgroundColor: theme.colors.surfaceContainerLowest, borderColor: theme.colors.outlineVariant }]}>
+            <View style={styles.receiptHeader}>
+              <Text variant="titleMedium" style={styles.receiptBrand}>KOPI NUSANTARA KEMANG</Text>
+              <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, textAlign: 'center' }}>
+                Jl. Kemang Raya No. 42, Jakarta
+              </Text>
+              <View style={[styles.receiptMeta, { backgroundColor: theme.colors.surfaceContainerLow }]}>
+                <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                  #{store.orderNo} • {store.orderType}
+                </Text>
+                <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                  Kasir: {store.activeCashier.name.split(' ')[0]}
+                </Text>
+              </View>
+            </View>
+
+            <View style={[styles.dashedDiv, { borderColor: theme.colors.outlineVariant }]} />
+
+            <View style={{ gap: 8 }}>
+              {store.cart.map((i) => (
+                <View key={i.key} style={styles.rRow}>
+                  <View style={{ flex: 1, paddingRight: 12 }}>
+                    <Text variant="bodyMedium" style={{ fontWeight: '500' }}>
+                      {i.qty}× {i.name}
+                    </Text>
+                    {!!i.mod && (
+                      <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                        {i.mod}
+                      </Text>
+                    )}
+                  </View>
+                  <Text variant="bodyMedium" style={styles.tabular}>{fmt(i.unitPrice * i.qty)}</Text>
+                </View>
+              ))}
+            </View>
+
+            <View style={[styles.dashedDiv, { borderColor: theme.colors.outlineVariant }]} />
+
+            <View style={{ gap: 6 }}>
+              <View style={styles.rRow}>
+                <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>Subtotal</Text>
+                <Text variant="bodyMedium" style={styles.tabular}>{fmt(cartTotals.subtotal)}</Text>
+              </View>
+              {cartTotals.discount > 0 && (
+                <View style={styles.rRow}>
+                  <Text variant="bodyMedium" style={{ color: theme.colors.primary }}>Promo Pagi</Text>
+                  <Text variant="bodyMedium" style={[styles.tabular, { color: theme.colors.primary }]}>-{fmt(cartTotals.discount)}</Text>
+                </View>
+              )}
+              <View style={styles.rRow}>
+                <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>PB1 (10%)</Text>
+                <Text variant="bodyMedium" style={styles.tabular}>{fmt(cartTotals.tax)}</Text>
+              </View>
+              <View style={[styles.rRow, { marginTop: 6, paddingTop: 8, borderTopWidth: 1, borderTopColor: theme.colors.outlineVariant }]}>
+                <Text variant="titleMedium" style={{ fontWeight: '700' }}>TOTAL</Text>
+                <Text variant="titleLarge" style={[styles.tabular, { fontWeight: '700', color: theme.colors.primary }]}>{fmt(total)}</Text>
+              </View>
+            </View>
+
+            <View style={[styles.dashedDiv, { borderColor: theme.colors.outlineVariant }]} />
+
+            <View style={styles.rRow}>
+              <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>Metode</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Text variant="bodyMedium" style={{ fontWeight: '600' }}>{payMethod}</Text>
+                {payMethod === 'QRIS' && store.qrisConfirmed && (
+                  <Text variant="labelSmall" style={{ color: theme.colors.primary, fontWeight: '700' }}>• LUNAS</Text>
+                )}
+              </View>
+            </View>
+            {payMethod === 'Tunai' && cashGiven > 0 && (
+              <View style={[styles.rRow, { marginTop: 4 }]}>
+                <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>Tunai / Kembali</Text>
+                <Text variant="bodySmall" style={styles.tabular}>
+                  {fmt(cashGiven)} / {fmt(Math.max(0, change))}
+                </Text>
+              </View>
+            )}
           </View>
-        ))}
-        <Text style={styles.div}>- - - - - - - - - - - - -</Text>
-        <View style={styles.rRow}><Text>Subtotal</Text><Text style={styles.tabular}>{fmt(cartTotals.subtotal)}</Text></View>
-        {cartTotals.discount > 0 && (
-          <View style={styles.rRow}><Text>Promo Pagi</Text><Text style={styles.tabular}>-{fmt(cartTotals.discount)}</Text></View>
-        )}
-        <View style={styles.rRow}><Text>PB1 (10%)</Text><Text style={styles.tabular}>{fmt(cartTotals.tax)}</Text></View>
-        <View style={styles.rRow}><Text style={{ fontWeight: '700' }}>TOTAL</Text><Text style={[styles.tabular, { fontWeight: '700' }]}>{fmt(total)}</Text></View>
-        <Text style={styles.div}>- - - - - - - - - - - - -</Text>
-        <View style={styles.rRow}><Text>Metode</Text><Text>{payMethod}</Text></View>
-        <Button mode="contained" disabled={!canComplete || busy} loading={busy} onPress={complete} style={{ marginTop: 16, borderRadius: 999 }} contentStyle={{ height: 56 }}>
-          Selesaikan & Cetak Struk
-        </Button>
-      </ScrollView>
+        </ScrollView>
+
+        <View style={[styles.receiptFooter, { borderTopColor: theme.colors.outlineVariant }]}>
+          {!canComplete && total > 0 && (
+            <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, textAlign: 'center', marginBottom: 8 }}>
+              {payMethod === 'QRIS' ? 'Verifikasi pembayaran QRIS terlebih dahulu' : 'Nominal uang diterima masih kurang'}
+            </Text>
+          )}
+          <Button
+            mode="contained"
+            icon="printer-check"
+            disabled={!canComplete || busy}
+            loading={busy}
+            onPress={complete}
+            style={{ borderRadius: 14 }}
+            contentStyle={{ height: 52 }}
+          >
+            Selesaikan & Cetak Struk
+          </Button>
+        </View>
+      </View>
 
       <Portal>
         <Dialog visible={!!successTx} onDismiss={() => { setSuccessTx(null); onDone(); }}>
@@ -233,7 +313,14 @@ export default function CheckoutScreen({ onBack, onDone }: { onBack: () => void;
 const styles = StyleSheet.create({
   root: { flex: 1, flexDirection: 'row', minWidth: 0 },
   leading: { flex: 58, minWidth: 0 },
-  receipt: { flex: 42, minWidth: 0 },
+  receiptPane: { flex: 42, minWidth: 280, borderLeftWidth: 1 },
+  receiptScroll: { padding: 16, flexGrow: 1 },
+  receiptCard: { borderRadius: 16, borderWidth: 1, padding: 20 },
+  receiptHeader: { alignItems: 'center', gap: 4 },
+  receiptBrand: { fontWeight: '700', letterSpacing: 0.6, textAlign: 'center' },
+  receiptMeta: { flexDirection: 'row', justifyContent: 'space-between', alignSelf: 'stretch', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, marginTop: 8 },
+  dashedDiv: { borderBottomWidth: 1, borderStyle: 'dashed', marginVertical: 14 },
+  receiptFooter: { padding: 16, borderTopWidth: 1 },
   label: { marginTop: 12, fontWeight: '600' },
   methods: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
   cashRow: { flexDirection: 'row', gap: 12, marginTop: 12 },
@@ -241,7 +328,5 @@ const styles = StyleSheet.create({
   tabular: { fontVariant: ['tabular-nums'] },
   numpad: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
   key: { width: '30%', borderRadius: 12 },
-  receiptCenter: { textAlign: 'center', fontWeight: '600' },
-  div: { textAlign: 'center', marginVertical: 8, opacity: 0.5 },
-  rRow: { flexDirection: 'row', justifyContent: 'space-between', marginVertical: 2 },
+  rRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginVertical: 2 },
 });
